@@ -460,23 +460,28 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
             Utils.errorMessageBox(msg)
             return
         try:
-            subprocess.Popen(['notepad.exe', 'pyModSlave.log'])
-        except WindowsError as we:
-            msg = "Windows Error No %i - %s" % we.args
+            if sys.platform.startswith('win'):
+                os.startfile('pyModSlave.log')
+            elif sys.platform == 'darwin':
+                subprocess.Popen(['open', 'pyModSlave.log'])
+            else:
+                subprocess.Popen(['xdg-open', 'pyModSlave.log'])
+        except OSError as oe:
+            msg = "Error opening log file: %s" % oe
             self._logger.error(msg)
             Utils.errorMessageBox(msg)
 
     def _open_modbus_manual(self):
         """open modbus manual"""
-        if (not os.path.exists('ManModbus\index.html')):
+        if (not os.path.exists('ManModbus/index.html')):
             msg = "Modbus Manual is missing"
             self._logger.error(msg)
             Utils.errorMessageBox(msg)
             return
         try:
-            webbrowser.open_new_tab('ManModbus\index.html')
-        except WindowsError as we:
-            msg = "Cannot open Modbus Manual %i - %s" % we.args
+            webbrowser.open_new_tab('ManModbus/index.html')
+        except OSError as oe:
+            msg = "Cannot open Modbus Manual: %s" % oe
             self._logger.error(msg)
             Utils.errorMessageBox(msg)
 
