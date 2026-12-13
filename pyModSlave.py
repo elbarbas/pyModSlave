@@ -22,7 +22,7 @@ import sys
 import os
 import subprocess
 import webbrowser
-from PyQt5 import QtGui,QtWidgets
+from PyQt5 import QtGui,QtWidgets,QtCore
 import logging # add logging capability
 import configparser # config file parser
 
@@ -50,6 +50,10 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self.svr = None # Server hosting one or more slaves
         self._svr_args = []
         self.slv = None # Slave
+        self._server_running = False
+        self._heartbeat_timer = QtCore.QTimer(self)
+        self._heartbeat_timer.setInterval(1000)
+        self._heartbeat_timer.timeout.connect(self._check_server_health)
         self._coils = 10
         self._coils_start_addr = 0
         self._inputs = 10
@@ -184,11 +188,36 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
                                                     self._settingsRTU_dlg.stop_bits,
                                                     self._settingsRTU_dlg.parity)
         self.status_text.setText(msg)
-        if (self.svr != None):#server is running
+        if (self.svr != None and self._server_running and getattr(self.svr, "_thread", None) is not None and self.svr._thread.is_alive()):#server is running
             self.status_ind.setPixmap(QtGui.QPixmap(':/img/bullet-green-16.png'))
         else:#server is stopped
             self.status_ind.setPixmap(QtGui.QPixmap(':/img/bullet-red-16.png'))
         self._update_counters()
+
+    def _check_server_health(self):
+        """heartbeat: verify server thread liveness"""
+        if (self.svr is None or not self._server_running):
+            self._heartbeat_timer.stop()
+            return
+        try:
+            alive = self.svr._thread.is_alive()
+        except Exception:
+            alive = False
+        if (not alive):
+            self._logger.error("Server thread is not running")
+            self._server_running = False
+            self._heartbeat_timer.stop()
+            try:
+                if self.slv is not None:
+                    self.slv.stop_sim()
+            except Exception:
+                pass
+            self.slv = None
+            self.svr = None
+            self.ui.actionConnect.setChecked(False)
+            self._update_ui()
+            self._update_status_bar()
+            Utils.errorMessageBox("Server stopped unexpectedly")
 
     def _update_counters(self):
         """update packets - errors counters"""
@@ -284,38 +313,91 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
                 self._svr_args.append(self._settingsRTU_dlg.parity[0])
                 self._svr_args.append(self._settingsRTU_dlg.stop_bits)
             if (len(self._svr_args) > 0): # check for valid no of parameters
+                # pre-flight validation
+                try:
+                    if (self.ui.cmbModbusMode.currentText() == "TCP"):
+                        import socket
+                        _ip = self._settingsTCP_dlg.tcp_ip
+                        _ip = ".".join(str(int(x)) for x in _ip.split("."))
+                        _port = int(self._settingsTCP_dlg.tcp_port)
+                        _s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                        _s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                        _s.bind((_ip, _port))
+                        _s.close()
+                    elif (self.ui.cmbModbusMode.currentText() == "RTU"):
+                        import serial
+                        if os.name == 'nt':
+                            _port_name = "COM" + str(self._settingsRTU_dlg.rtu_port)
+                        else:
+                            _port_name = self._settingsRTU_dlg.rtu_dev + str(self._settingsRTU_dlg.rtu_port)
+                        _serial = serial.Serial(port=_port_name, baudrate=int(self._settingsRTU_dlg.baud_rate),
+                                               bytesize=int(self._settingsRTU_dlg.byte_size),
+                                               parity=self._settingsRTU_dlg.parity[0],
+                                               stopbits=float(self._settingsRTU_dlg.stop_bits), xonxoff=0)
+                        _serial.close()
+                except Exception as err:
+                    self._logger.error("Fail to start server: {0}".format(err))
+                    Utils.errorMessageBox("Fail to start server: {0}".format(err))
+                    self.ui.actionConnect.setChecked(False)
+                    self._update_ui()
+                    self._update_status_bar()
+                    return
                 self.svr = modFactory.ModSvrFactory(self._svr_args)
                 if (self.svr == None):#fail to build server
                     self._logger.error("Fail to start server")
                     Utils.errorMessageBox("Fail to start server")
                     self.ui.actionConnect.setChecked(False)
                 else:
-                    self.svr.start()
-                    self.slv = modFactory.ModSlave(self.svr, self.ui.sbSlaveID.value(),
-                                                   self.ui.spInterval.value() / 1000.0, 
-                                                   self._settings_dlg.sim_min, self._settings_dlg.sim_max,
-                                                   self.ui.sbCoilsStartAddr.value(), self.ui.sbNoOfCoils.value(),
-                                                   self.ui.sbDigInputsstartAddr.value(), self.ui.sbNoOfDigInputs.value(),
-                                                   self.ui.sbInputRegsStartAddr.value(), self.ui.sbNoOfInputRegs.value(),
-                                                   self.ui.sbHoldingRegsStartAddr.value(), self.ui.sbNoOfHoldingRegs.value())
-                    if (self.slv == None):#fail to build slave
-                        self._logger.error("Fail to start slave")
-                        Utils.errorMessageBox("Fail to start slave")
-                        self.svr.stop()
-                        self.svr = None
-                        self.ui.actionConnect.setChecked(False)
-                    else:
+                    try:
+                        self.svr.start()
+                        # verify thread actually started and stayed alive briefly
+                        QtCore.QThread.msleep(200)
+                        if not self.svr._thread.is_alive():
+                            raise RuntimeError("Server thread terminated during startup")
+                        self.slv = modFactory.ModSlave(self.svr, self.ui.sbSlaveID.value(),
+                                                       self.ui.spInterval.value() / 1000.0,
+                                                       self._settings_dlg.sim_min, self._settings_dlg.sim_max,
+                                                       self.ui.sbCoilsStartAddr.value(), self.ui.sbNoOfCoils.value(),
+                                                       self.ui.sbDigInputsstartAddr.value(), self.ui.sbNoOfDigInputs.value(),
+                                                       self.ui.sbInputRegsStartAddr.value(), self.ui.sbNoOfInputRegs.value(),
+                                                       self.ui.sbHoldingRegsStartAddr.value(), self.ui.sbNoOfHoldingRegs.value())
+                        if (self.slv == None):#fail to build slave
+                            raise RuntimeError("Fail to build slave")
                         self._mbdata_ctrl.set_data_models(self.slv.coils_data_model,
                                                          self.slv.dis_inputs_data_model,
                                                          self.slv.input_regs_data_model,
                                                          self.slv.hold_regs_data_model)
                         self.slv.start_sim()
+                        self._server_running = True
+                        self._heartbeat_timer.start()
+                    except Exception as err:
+                        self._logger.error("Fail to start server: {0}".format(err))
+                        Utils.errorMessageBox("Fail to start server: {0}".format(err))
+                        try:
+                            if self.svr is not None:
+                                self.svr.stop()
+                        except Exception:
+                            pass
+                        self.svr = None
+                        self.slv = None
+                        self._server_running = False
+                        self.ui.actionConnect.setChecked(False)
         else:#stop
             self._logger.info("Stop server")
-            self.slv.stop_sim()
-            self.svr.stop()
+            self._heartbeat_timer.stop()
+            try:
+                if self.slv is not None:
+                    self.slv.stop_sim()
+            except Exception:
+                pass
+            try:
+                if self.svr is not None:
+                    self.svr.stop()
+            except Exception:
+                pass
             self.slv = None
             self.svr = None
+            self._server_running = False
         #update user interface
         self._update_ui()
         self._update_status_bar()
