@@ -49,6 +49,8 @@ def install_hook(name, fct):
     modbus_tcp.TcpServer.before_send((server, sock, response)) returns modified response or None
     modbus_tcp.TcpServer.on_error((server, sock, excpt))
 
+    modbus_rtu_over_tcp.RtuOverTcpMaster.after_recv((master, response))
+
     modbus.Master.before_send((master, request)) returns modified request or None
     modbus.Master.after_send((master))
     modbus.Master.after_recv((master, response)) returns modified response or None
@@ -62,6 +64,9 @@ def install_hook(name, fct):
     modbus.Slave.handle_read_holding_registers_request((slave, request_pdu)) returns modified response or None
     modbus.Slave.handle_read_discrete_inputs_request((slave, request_pdu)) returns modified response or None
     modbus.Slave.handle_read_coils_request((slave, request_pdu)) returns modified response or None
+    modbus.Slave.handle_mask_write_register_request((slave, request_pdu)) returns modified response or None
+    modbus.Slave.handle_read_write_multiple_registers_request((slave, request_pdu)) returns modified response or None
+    modbus.Slave.handle_read_exception_status_request((slave, request_pdu)) returns modified response or None
 
     modbus.Slave.on_handle_broadcast((slave, response_pdu)) returns modified response or None
     modbus.Slave.on_exception((slave, function_code, excpt))
@@ -73,6 +78,7 @@ def install_hook(name, fct):
 
     modbus.Server.before_handle_request((server, request)) returns modified request or None
     modbus.Server.after_handle_request((server, response)) returns modified response or None
+    modbus.Server.on_exception((server, excpt))
     """
     with _LOCK:
         try:

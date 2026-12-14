@@ -275,9 +275,9 @@ class TcpServer(Server):
         for sock in self._sockets:
             try:
                 sock.close()
-                self._sockets.remove(sock)
             except Exception as msg:
                 LOGGER.warning("Error while closing socket, Exception occurred: %s", msg)
+        self._sockets = []
         self._sock.close()
         self._sock = None
 
@@ -293,13 +293,13 @@ class TcpServer(Server):
                     # handle the server socket
                     client, address = self._sock.accept()
                     client.setblocking(0)
-                    LOGGER.info("%s is connected with socket %d...", str(address), client.fileno())
+                    LOGGER.debug("%s is connected with socket %d...", str(address), client.fileno())
                     self._sockets.append(client)
                     call_hooks("modbus_tcp.TcpServer.on_connect", (self, client, address))
                 else:
                     if len(sock.recv(1, socket.MSG_PEEK)) == 0:
                         # socket is disconnected
-                        LOGGER.info("%d is disconnected" % (sock.fileno()))
+                        LOGGER.debug("%d is disconnected" % (sock.fileno()))
                         call_hooks("modbus_tcp.TcpServer.on_disconnect", (self, sock))
                         sock.close()
                         self._sockets.remove(sock)
@@ -318,10 +318,9 @@ class TcpServer(Server):
                         else:
                             request += new_byte
 
-                    #pyModSlave modification for monitoring packets 
-                    #retval = call_hooks("modbus_tcp.TcpServer.after_recv", (self, sock, request))
-                    #if retval is not None:
-                    #    request = retval
+                    retval = call_hooks("modbus_tcp.TcpServer.after_recv", (self, sock, request))
+                    if retval is not None:
+                        request = retval
 
                     if is_ok:
                         # read the rest of the request
@@ -332,10 +331,7 @@ class TcpServer(Server):
                                 is_ok = False
                             else:
                                 request += new_byte
-                    
-                    #pyModSlave modification for monitoring packets 
-                    retval = call_hooks("modbus_tcp.TcpServer.after_recv", (self, sock, request))
-                    
+
                     if is_ok:
                         response = ""
                         # parse the request

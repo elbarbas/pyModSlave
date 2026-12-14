@@ -89,7 +89,7 @@ class RtuMaster(Master):
         """Constructor. Pass the pyserial.Serial object"""
         self._serial = serial
         self.use_sw_timeout = False
-        LOGGER.info("RtuMaster %s is %s", self._serial.name, "opened" if self._serial.is_open else "closed")
+        LOGGER.debug("RtuMaster %s is %s", self._serial.name, "opened" if self._serial.is_open else "closed")
         super(RtuMaster, self).__init__(self._serial.timeout)
 
         if t0:
@@ -143,8 +143,14 @@ class RtuMaster(Master):
         """Receive the response from the slave"""
         response = utils.to_data("")
         start_time = time.time() if self.use_sw_timeout else 0
+        readed_len = 0
         while True:
-            read_bytes = self._serial.read(expected_length if expected_length > 0 else 1)
+            if self._serial.timeout:
+                # serial.read() says if a timeout is set it may return less characters as requested
+                # we should update expected_length by readed_len
+                read_bytes = self._serial.read(expected_length - readed_len if (expected_length - readed_len) > 0 else 1)
+            else:
+                read_bytes = self._serial.read(expected_length if expected_length > 0 else 1)
             if self.use_sw_timeout:
                 read_duration = time.time() - start_time
             else:
@@ -156,6 +162,7 @@ class RtuMaster(Master):
                 # if the expected number of byte is received consider that the response is done
                 # improve performance by avoiding end-of-response detection by timeout
                 break
+            readed_len += len(read_bytes)
 
         retval = call_hooks("modbus_rtu.RtuMaster.after_recv", (self, response))
         if retval is not None:
@@ -186,7 +193,7 @@ class RtuServer(Server):
         super(RtuServer, self).__init__(databank)
 
         self._serial = serial
-        LOGGER.info("RtuServer %s is %s", self._serial.name, "opened" if self._serial.is_open else "closed")
+        LOGGER.debug("RtuServer %s is %s", self._serial.name, "opened" if self._serial.is_open else "closed")
 
         self._t0 = utils.calculate_rtu_inter_char(self._serial.baudrate)
         self._serial.inter_byte_timeout = interchar_multiplier * self._t0
