@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Name:        pyModSlaveQt
+# Name:        pyModSlave
 # Purpose:
 #
 # Author:      ElBar
@@ -68,7 +68,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self._logging_level = 30 # warning level
         self._params_file_name = 'pyModSlave.ini'
         self._logger = logging.getLogger("modbus_tk")
-        self._logger.setLevel(0) # start with no logging
+        self._logger.setLevel(self._logging_level)
         self._setupUI()
 
     def _setupUI(self):
@@ -92,6 +92,26 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self.ui.mainToolBar.addAction(self.ui.actionModbus_Manual)
         self.ui.mainToolBar.addAction(self.ui.actionAbout)
         self.ui.mainToolBar.addAction(self.ui.actionExit)
+        #setup logging level submenu (Options > Logging Level)
+        self._logging_level_menu = QtWidgets.QMenu("Logging Level", self.ui.menuOptions)
+        self._logging_level_group = QtWidgets.QActionGroup(self)
+        self._logging_level_group.setExclusive(True)
+        self._logging_level_actions = {}
+        for name, level in (("Critical", logging.CRITICAL),
+                            ("Error", logging.ERROR),
+                            ("Warning", logging.WARNING),
+                            ("Info", logging.INFO),
+                            ("Debug", logging.DEBUG),
+                            ("Disable", logging.NOTSET)):
+            action = QtWidgets.QAction(name, self)
+            action.setCheckable(True)
+            action.setChecked(level == self._logging_level)
+            action.triggered.connect(lambda _checked=False, level=level: self._set_logging_level(level))
+            self._logging_level_group.addAction(action)
+            self._logging_level_menu.addAction(action)
+            self._logging_level_actions[level] = action
+        self.ui.menuOptions.addSeparator()
+        self.ui.menuOptions.addAction(self._logging_level_menu.menuAction())
         #setup status bar
         pm = QtGui.QPixmap()
         self.status_ind = QtWidgets.QLabel(self.ui.centralWidget)
@@ -161,6 +181,18 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self._settings_dlg.exec_()
         self._bus_monitor_dlg.set_max_no_of_bus_monitor_lines(self._settings_dlg.max_no_of_bus_monitor_lines)
         self._update_status_bar()
+
+    def _set_logging_level(self, level):
+        """apply user-selected logging level"""
+        self._logging_level = level
+        self._logger.setLevel(level)
+        self._sync_logging_level_menu()
+        self._logger.info("Logging level set to %s", logging.getLevelName(level))
+
+    def _sync_logging_level_menu(self):
+        """check the action matching the current level (e.g. after loading .ini)"""
+        for level, action in self._logging_level_actions.items():
+            action.setChecked(level == self._logging_level)
 
     def _mbdata_show(self):
         """coils data dialog"""
@@ -449,6 +481,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self._modbus_slave_ID = config.getint('Var', 'ModbusSlaveID')
         self._logging_level = config.getint('Var', 'LoggingLevel')
         self._logger.setLevel(self._logging_level)
+        self._sync_logging_level_menu()
         #update ui
         self.ui.sbNoOfCoils.setValue(self._coils)
         self.ui.sbCoilsStartAddr.setValue(self._coils_start_addr)
