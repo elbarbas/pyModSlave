@@ -12,6 +12,8 @@
 
 from PyQt5 import QtGui,QtCore,QtWidgets
 
+import logging
+
 #-------------------------------------------------------------------------------
 class ModSlaveMBDataModel(QtCore.QObject):
     """ Modbus data model """
@@ -21,6 +23,7 @@ class ModSlaveMBDataModel(QtCore.QObject):
 
     def __init__(self, start_addr = 0, no_of_items = 10, data_type = 0):#data type > 0 : decimal, 1 : hex
         super(ModSlaveMBDataModel,self).__init__()
+        self._logger = logging.getLogger("modbus_tk")
         self._start_addr = start_addr
         self._no_of_items = no_of_items
         self._model_offset = start_addr % 10
@@ -88,7 +91,9 @@ class ModSlaveMBDataModel(QtCore.QObject):
                         _new_data.append(int(value, 10))
                     elif(self._data_type == 1): #hex
                         _new_data.append(int(value, 16))
-                except Exception:
+                except (TypeError, ValueError) as exc:
+                    self._logger.warning("event=data_value_parse_failed outcome=degraded value=%r reason=%s",
+                                         value, type(exc).__name__)
                     _new_data.append(0)
         # emit SIGNAL for updating UI
         self.update_view.emit()

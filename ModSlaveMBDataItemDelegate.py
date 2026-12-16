@@ -12,6 +12,8 @@
 
 from PyQt5 import QtCore,QtWidgets
 
+import logging
+
 import Utils
 
 #-------------------------------------------------------------------------------
@@ -22,6 +24,7 @@ class ModSlaveMBDataItemDelegate(QtWidgets.QStyledItemDelegate):
 
     def __init__(self, discrete=False, data_type=0):#data type > 0 : decimal, 1 : hex
         super(ModSlaveMBDataItemDelegate,self).__init__()
+        self._logger = logging.getLogger("modbus_tk")
         self._discrete = discrete
         self._data_type = data_type
 
@@ -49,15 +52,19 @@ class ModSlaveMBDataItemDelegate(QtWidgets.QStyledItemDelegate):
     def setModelData(self, editor, model,index):
         # print("Set model data")
         value = str(editor.text())
+        _value = 0
         try:
             if (self._data_type == 0): # decimal
                 _value = int(value, 10)
             elif(self._data_type == 1): #hex
                 _value = int(value, 16)
-        except Exception:
+        except (TypeError, ValueError) as exc:
+            self._logger.warning("event=data_value_parse_failed outcome=rejected value=%r reason=%s",
+                                 value, type(exc).__name__)
             _value = 0
         if (not self._discrete): # check values
             if (_value > 65535):
+                self._logger.warning("event=data_value_validation_failed outcome=rejected value=%s max=65535", _value)
                 Utils.errorMessageBox("Value is greater than 65535.")
                 return
         model.setData(index, value, QtCore.Qt.EditRole);

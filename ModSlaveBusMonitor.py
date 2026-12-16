@@ -18,14 +18,11 @@ from Ui_busmonitor import Ui_BusMonitor
 import datetime as dt
 import Utils
 
-#add logging capability
 import logging
-#modbus toolkit
-import modbus_tk
 from modbus_tk.hooks import install_hook
 
 #Hooks
-SLAVE_HOOKS = ("modbus.Slave.on_exception")
+SLAVE_HOOKS = ("modbus.Slave.on_exception",)
 SERVER_TCP_HOOKS = ("modbus_tcp.TcpServer.after_recv", "modbus_tcp.TcpServer.before_send")
 SERVER_RTU_HOOKS = ("modbus_rtu.RtuServer.after_read", "modbus_rtu.RtuServer.before_write")
 
@@ -52,7 +49,7 @@ class ModSlaveBusMonitorWindow(QtWidgets.QMainWindow):
         install_hook(SERVER_RTU_HOOKS[1], self._resp_rtu_data)
         install_hook(SERVER_TCP_HOOKS[0], self._req_tcp_data)
         install_hook(SERVER_TCP_HOOKS[1], self._resp_tcp_data)
-        install_hook(SLAVE_HOOKS, self._error_data)
+        install_hook(SLAVE_HOOKS[0], self._error_data)
 
     def setupUI(self):
         #create window from ui
@@ -78,18 +75,42 @@ class ModSlaveBusMonitorWindow(QtWidgets.QMainWindow):
         self._string_list.append(line)
         self._model.setStringList(self._string_list)
 
+    def _line_preview(self, line):
+        return str(line).replace('\n', ' ').replace('\r', ' ')[:80]
+
+    def _log_parse_failure(self, data, transport, direction, reason, unexpected=False):
+        if unexpected:
+            self._logger.exception("event=bus_monitor_parse_failed outcome=unexpected transport=%s direction=%s reason=%s line_len=%d line_preview=%r",
+                                   transport, direction, reason, len(str(data)), self._line_preview(data))
+        else:
+            self._logger.warning("event=bus_monitor_parse_failed outcome=degraded transport=%s direction=%s reason=%s line_len=%d line_preview=%r",
+                                 transport, direction, reason, len(str(data)), self._line_preview(data))
 
     def _save(self):
         cwd = os.getcwd()
-        file_path = QtWidgets.QFileDialog.getSaveFileName(self, 'Save File As...',
+        dialog_result = QtWidgets.QFileDialog.getSaveFileName(self, 'Save File As...',
                     cwd,
                     'Text (*.txt)', 'Text (*.txt)', QtWidgets.QFileDialog.DontConfirmOverwrite)
+        file_path = dialog_result[0] if isinstance(dialog_result, (tuple, list)) else dialog_result
+        if not file_path:
+            self._logger.debug("event=bus_monitor_save_cancelled outcome=cancelled")
+            return
+        native_path = QtCore.QDir.toNativeSeparators(file_path)
         try:
-            f = open(QtCore.QDir.toNativeSeparators(file_path[0]), 'w')
-            f.writelines(['%s\n' % str(line) for line in self._string_list])
-            f.close()
-        except:
+            with open(native_path, 'w') as f:
+                f.writelines(['%s\n' % str(line) for line in self._string_list])
+        except OSError:
+            self._logger.exception("event=bus_monitor_save_failed outcome=failed path=%s lines=%d",
+                                   native_path, len(self._string_list))
             Utils.errorMessageBox('Error! Cannot Save Data')
+            return
+        except Exception:
+            self._logger.exception("event=bus_monitor_save_failed outcome=unexpected path=%s lines=%d",
+                                   native_path, len(self._string_list))
+            Utils.errorMessageBox('Error! Cannot Save Data')
+            return
+        self._logger.info("event=bus_monitor_save_succeeded outcome=ok path=%s lines=%d",
+                          native_path, len(self._string_list))
 
     def _clear(self):
         self._string_list.clear()
@@ -100,38 +121,67 @@ class ModSlaveBusMonitorWindow(QtWidgets.QMainWindow):
         self.packets += 1
         self.update_counters.emit()
         if (self.isVisible()):
-            dt_now = dt.datetime.now()
-            req = str(codecs.encode(data[1], 'hex').decode('ascii'))
-            self._add_line("[RTU]>Rx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(req.upper())))
+            try:
+                dt_now = dt.datetime.now()
+                req = str(codecs.encode(data[1], 'hex').decode('ascii'))
+                self._add_line("[RTU]>Rx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(req.upper())))
+            except Exception:
+                self._logger.exception("event=bus_monitor_hook_failed outcome=unexpected hook=modbus_rtu.RtuServer.after_read transport=RTU direction=Rx payload_type=%s",
+                                       type(data).__name__)
 
     def _resp_rtu_data(self, data):
         if (self.isVisible()):
-            dt_now = dt.datetime.now()
-            resp = str(codecs.encode(data[1], 'hex').decode('ascii'))
-            self._add_line("[RTU]>Tx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(resp.upper())))
+            try:
+                dt_now = dt.datetime.now()
+                resp = str(codecs.encode(data[1], 'hex').decode('ascii'))
+                self._add_line("[RTU]>Tx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(resp.upper())))
+            except Exception:
+                self._logger.exception("event=bus_monitor_hook_failed outcome=unexpected hook=modbus_rtu.RtuServer.before_write transport=RTU direction=Tx payload_type=%s",
+                                       type(data).__name__)
 
     def _req_tcp_data(self, data):
         self.packets += 1
         self.update_counters.emit()
         if (self.isVisible()):
-            dt_now = dt.datetime.now()
-            req = str(codecs.encode(data[2], 'hex').decode('ascii'))
-            self._add_line("[TCP]>Rx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(req.upper())))
+            try:
+                dt_now = dt.datetime.now()
+                req = str(codecs.encode(data[2], 'hex').decode('ascii'))
+                self._add_line("[TCP]>Rx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(req.upper())))
+            except Exception:
+                self._logger.exception("event=bus_monitor_hook_failed outcome=unexpected hook=modbus_tcp.TcpServer.after_recv transport=TCP direction=Rx payload_type=%s",
+                                       type(data).__name__)
 
     def _resp_tcp_data(self, data):
         if (self.isVisible()):
-            dt_now = dt.datetime.now()
-            resp = str(codecs.encode(data[2], 'hex').decode('ascii'))
-            self._add_line("[TCP]>Tx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(resp.upper())))
+            try:
+                dt_now = dt.datetime.now()
+                resp = str(codecs.encode(data[2], 'hex').decode('ascii'))
+                self._add_line("[TCP]>Tx > %s:%03d - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), self._format_data(resp.upper())))
+            except Exception:
+                self._logger.exception("event=bus_monitor_hook_failed outcome=unexpected hook=modbus_tcp.TcpServer.before_send transport=TCP direction=Tx payload_type=%s",
+                                       type(data).__name__)
 
     def _error_data(self, data):
         self.errors += 1
         self.update_counters.emit()
+        try:
+            slave_obj = data[0]
+            function_code = data[1]
+            msg = data[2]
+        except (TypeError, IndexError):
+            self._logger.exception("event=bus_monitor_hook_failed outcome=unexpected hook=modbus.Slave.on_exception payload_type=%s",
+                                   type(data).__name__)
+            return
+        slave_id = getattr(slave_obj, '_id', slave_obj)
+        try:
+            exception_code = msg.get_exception_code()
+        except AttributeError:
+            exception_code = 'unknown'
+        self._logger.warning("event=slave_exception outcome=rejected slave_id=%s function_code=%s exception_code=%s exception_type=%s",
+                             slave_id, function_code, exception_code, type(msg).__name__)
         if (self.isVisible()):
             dt_now = dt.datetime.now()
-            slave = data[1]
-            msg = data[2]
-            self._add_line("Sys > %s:%03d : Slave %s - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), slave, msg))
+            self._add_line("Sys > %s:%03d : Slave %s - %s" % (dt_now.strftime('%H:%M:%S'), int(dt_now.microsecond/1000), slave_id, msg))
 
     def _format_data(self, data):
         fmt_data = ''
@@ -140,46 +190,71 @@ class ModSlaveBusMonitorWindow(QtWidgets.QMainWindow):
         return fmt_data
 
     def reset_counters(self):
+        self._logger.debug("event=bus_monitor_counters_reset outcome=ok packets=%d errors=%d",
+                           self.packets, self.errors)
         self.packets = 0
         self.errors = 0
         self.update_counters.emit()
 
     def _selected_row(self, sel):
+        if sel is None:
+            self._logger.debug("event=bus_monitor_selection_empty outcome=skipped")
+            return
         data = sel.data()
+        if data is None:
+            self._logger.debug("event=bus_monitor_selection_empty outcome=skipped")
+            return
+        data = str(data)
         if ('Sys' in data):
-            self._parse_Sys_Msg(str(data))
+            self._parse_Sys_Msg(data)
         elif ('Tx' in data):
-            self._parse_Tx_Msg(str(data))
+            self._parse_Tx_Msg(data)
         elif ('Rx' in data):
-            self._parse_Rx_Msg(str(data))
+            self._parse_Rx_Msg(data)
         else:
+            self._log_parse_failure(data, 'unknown', 'unknown', 'unrecognized_line_type')
             self.ui.txtPDU.setPlainText('Error! Cannot parse Message')
 
     def _parse_Tx_Msg(self, data):
         self.ui.txtPDU.setPlainText('Type : Tx Message')
-        msg = data.split('>')
+        data = str(data)
+        if ('RTU' in data):
+            transport = 'RTU'
+        elif ('TCP' in data):
+            transport = 'TCP'
+        else:
+            transport = 'unknown'
         try :
+            msg = data.split('>')
             pdu = msg[2].split(' - ')
             self.ui.txtPDU.appendPlainText('TimeStamp : %s' % pdu[0].strip())
             mb_data = pdu[1].replace(' ', '')
-            if ('RTU' in data):
+            if (transport == 'RTU'):
                 self._parse_Tx_pdu('Slave Addr', mb_data[:-4])
                 self.ui.txtPDU.appendPlainText('CRC : %s' % mb_data[-4:])
-            elif ('TCP' in data):
+            elif (transport == 'TCP'):
                 self.ui.txtPDU.appendPlainText('Transaction ID  : %s' % mb_data[0:4])
                 self.ui.txtPDU.appendPlainText('Protocol ID  : %s' % mb_data[4:8])
                 self.ui.txtPDU.appendPlainText('Length  : %s' % mb_data[8:12])
                 self._parse_Tx_pdu('Unit ID', mb_data[12:])
             else :
+                self._log_parse_failure(data, transport, 'Tx', 'unknown_transport')
                 self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
-        except :
+        except (IndexError, ValueError, TypeError) as exc:
+            self._log_parse_failure(data, transport, 'Tx', type(exc).__name__)
+            self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
+        except Exception:
+            self._log_parse_failure(data, transport, 'Tx', 'unexpected', unexpected=True)
             self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
 
     def _parse_Tx_pdu(self, slave, pdu):
+        transport = 'RTU' if slave == 'Slave Addr' else ('TCP' if slave == 'Unit ID' else 'unknown')
         try :
             self.ui.txtPDU.appendPlainText(slave + ' : %s' % pdu[:2])
             fc = int(pdu[2:4], 16)
             if (fc > 128): #Modbus error
+                self._logger.debug("event=bus_monitor_protocol_exception outcome=displayed direction=Tx function_code=%s exception_code=%s",
+                                   pdu[2:4], pdu[4:6])
                 self.ui.txtPDU.appendPlainText('Function Code [80 + Rx Function Code] : %s' % pdu[2:4])
                 self.ui.txtPDU.appendPlainText('Exception Code : %s' % pdu[4:6])
             elif (fc <= 4): # Read
@@ -194,30 +269,50 @@ class ModSlaveBusMonitorWindow(QtWidgets.QMainWindow):
                 self.ui.txtPDU.appendPlainText('Function Code : %s' % pdu[2:4])
                 self.ui.txtPDU.appendPlainText('Starting Address : %s' % pdu[4:8])
                 self.ui.txtPDU.appendPlainText('Quantity of Registers : %s' % pdu[8:])
-        except :
+            else:
+                self._logger.debug("event=bus_monitor_parse_unsupported_fc outcome=skipped direction=Tx function_code=%s",
+                                   pdu[2:4])
+        except (IndexError, ValueError, TypeError) as exc:
+            self._log_parse_failure(pdu, transport, 'Tx', type(exc).__name__)
+            self.ui.txtPDU.appendPlainText('Error! Cannot parse PDU')
+        except Exception:
+            self._log_parse_failure(pdu, transport, 'Tx', 'unexpected', unexpected=True)
             self.ui.txtPDU.appendPlainText('Error! Cannot parse PDU')
 
     def _parse_Rx_Msg(self, data):
         self.ui.txtPDU.setPlainText('Type : Rx Message')
-        msg = data.split('>')
+        data = str(data)
+        if ('RTU' in data):
+            transport = 'RTU'
+        elif ('TCP' in data):
+            transport = 'TCP'
+        else:
+            transport = 'unknown'
         try :
+            msg = data.split('>')
             pdu = msg[2].split(' - ')
             self.ui.txtPDU.appendPlainText('TimeStamp : %s' % pdu[0].strip())
             mb_data = pdu[1].replace(' ', '')
-            if ('RTU' in data):
+            if (transport == 'RTU'):
                 self._parse_Rx_pdu('Slave Addr', mb_data[:-4])
                 self.ui.txtPDU.appendPlainText('CRC : %s' % mb_data[-4:])
-            elif ('TCP' in data):
+            elif (transport == 'TCP'):
                 self.ui.txtPDU.appendPlainText('Transaction ID  : %s' % mb_data[0:4])
                 self.ui.txtPDU.appendPlainText('Protocol ID  : %s' % mb_data[4:8])
                 self.ui.txtPDU.appendPlainText('Length  : %s' % mb_data[8:12])
                 self._parse_Rx_pdu('Unit ID', mb_data[12:])
             else :
+                self._log_parse_failure(data, transport, 'Rx', 'unknown_transport')
                 self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
-        except :
+        except (IndexError, ValueError, TypeError) as exc:
+            self._log_parse_failure(data, transport, 'Rx', type(exc).__name__)
+            self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
+        except Exception:
+            self._log_parse_failure(data, transport, 'Rx', 'unexpected', unexpected=True)
             self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
 
     def _parse_Rx_pdu(self, slave, pdu):
+        transport = 'RTU' if slave == 'Slave Addr' else ('TCP' if slave == 'Unit ID' else 'unknown')
         try :
             self.ui.txtPDU.appendPlainText(slave + ' : %s' % pdu[:2])
             self.ui.txtPDU.appendPlainText('Function Code : %s' % pdu[2:4])
@@ -231,15 +326,29 @@ class ModSlaveBusMonitorWindow(QtWidgets.QMainWindow):
                 self.ui.txtPDU.appendPlainText('Quantity of Registers : %s' % pdu[8:12])
                 self.ui.txtPDU.appendPlainText('Byte Count : %s' % pdu[12:14])
                 self.ui.txtPDU.appendPlainText('Output Values : %s' % pdu[14:])
-        except :
+            else:
+                self._logger.debug("event=bus_monitor_parse_unsupported_fc outcome=skipped direction=Rx function_code=%s",
+                                   pdu[2:4])
+        except (IndexError, ValueError, TypeError) as exc:
+            self._log_parse_failure(pdu, transport, 'Rx', type(exc).__name__)
+            self.ui.txtPDU.appendPlainText('Error! Cannot parse PDU')
+        except Exception:
+            self._log_parse_failure(pdu, transport, 'Rx', 'unexpected', unexpected=True)
             self.ui.txtPDU.appendPlainText('Error! Cannot parse PDU')
 
     def _parse_Sys_Msg(self, data):
         self.ui.txtPDU.setPlainText('Type : System Message')
-        msg = data.split('>')
-        pdu = msg[1].split(' : ')
-        self.ui.txtPDU.appendPlainText('TimeStamp : %s' % pdu[0].strip())
-        self.ui.txtPDU.appendPlainText('Message : %s' % pdu[1].strip())
+        try :
+            msg = data.split('>')
+            pdu = msg[1].split(' : ')
+            self.ui.txtPDU.appendPlainText('TimeStamp : %s' % pdu[0].strip())
+            self.ui.txtPDU.appendPlainText('Message : %s' % pdu[1].strip())
+        except (IndexError, ValueError, TypeError, AttributeError) as exc:
+            self._log_parse_failure(data, 'SYS', 'Sys', type(exc).__name__)
+            self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
+        except Exception:
+            self._log_parse_failure(data, 'SYS', 'Sys', 'unexpected', unexpected=True)
+            self.ui.txtPDU.appendPlainText('Error! Cannot parse Message')
 
     def showEvent(self,QShowEvent):
         pass

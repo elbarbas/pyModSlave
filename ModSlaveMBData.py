@@ -87,7 +87,7 @@ class ModSlaveMBData(QtCore.QObject):
         self._models_data_changed()
 
     def _sim_coils_changed(self):
-        self._logger.info("Sim Coils : " + str(self.ui.chkSimCoils.isChecked()))
+        self._logger.info("event=simulation_toggled outcome=ok block=coils enabled=%s", self.ui.chkSimCoils.isChecked())
         self.coils.sim = self.ui.chkSimCoils.isChecked()
         self.ui.pbResetDO.setDisabled(self.coils.sim)
         if (self.coils.sim):
@@ -96,7 +96,7 @@ class ModSlaveMBData(QtCore.QObject):
             self.ui.tvCoilsData.setEditTriggers(QtWidgets.QAbstractItemView.AnyKeyPressed)
 
     def _sim_dis_inputs_changed(self):
-        self._logger.info("Sim Digital Inputs : " + str(self.ui.chkSimDisInputs.isChecked()))
+        self._logger.info("event=simulation_toggled outcome=ok block=discrete_inputs enabled=%s", self.ui.chkSimDisInputs.isChecked())
         self.dis_inputs.sim = self.ui.chkSimDisInputs.isChecked()
         self.ui.pbResetDI.setDisabled(self.dis_inputs.sim)
         if (self.dis_inputs.sim):
@@ -105,7 +105,7 @@ class ModSlaveMBData(QtCore.QObject):
             self.ui.tvDiscreteInputsData.setEditTriggers(QtWidgets.QAbstractItemView.AnyKeyPressed)
 
     def _sim_input_regs_changed(self):
-        self._logger.info("Sim Input Regs : " + str(self.ui.chkSimInputRegs.isChecked()))
+        self._logger.info("event=simulation_toggled outcome=ok block=input_registers enabled=%s", self.ui.chkSimInputRegs.isChecked())
         self.input_regs.sim = self.ui.chkSimInputRegs.isChecked()
         self.ui.pbResetAI.setDisabled(self.input_regs.sim)
         if (self.input_regs.sim):
@@ -114,7 +114,7 @@ class ModSlaveMBData(QtCore.QObject):
             self.ui.tvInputRegistersData.setEditTriggers(QtWidgets.QAbstractItemView.AnyKeyPressed)
 
     def _sim_hold_regs_changed(self):
-        self._logger.info("Sim Holding Regs : " + str(self.ui.chkSimHoldRegs.isChecked()))
+        self._logger.info("event=simulation_toggled outcome=ok block=holding_registers enabled=%s", self.ui.chkSimHoldRegs.isChecked())
         self.hold_regs.sim = self.ui.chkSimHoldRegs.isChecked()
         self.ui.pbResetAO.setDisabled(self.hold_regs.sim)
         if (self.hold_regs.sim):
@@ -133,31 +133,31 @@ class ModSlaveMBData(QtCore.QObject):
         self.ui.tvHoldingRegistersData.resizeColumnsToContents()
 
     def _input_regs_data_type_changed(self):
-        self._logger.info("Input Regs Data Type Changed")
+        self._logger.info("event=data_type_changed outcome=ok block=input_registers data_type=%s", self.ui.cmbInputRegsType.currentIndex())
         if (self.input_regs):
             self.input_regs.set_data_type(self.ui.cmbInputRegsType.currentIndex())
             (self.ui.tvInputRegistersData.itemDelegate()).set_data_type(self.ui.cmbInputRegsType.currentIndex())
 
     def _hold_regs_data_type_changed(self):
-        self._logger.info("Holding Regs Data Type Changed")
+        self._logger.info("event=data_type_changed outcome=ok block=holding_registers data_type=%s", self.ui.cmbHoldRegsType.currentIndex())
         if (self.hold_regs):
             self.hold_regs.set_data_type(self.ui.cmbHoldRegsType.currentIndex())
             (self.ui.tvHoldingRegistersData.itemDelegate()).set_data_type(self.ui.cmbHoldRegsType.currentIndex())
 
     def _reset_DO(self):
-        self._logger.info("Reset DO")
+        self._logger.info("event=data_reset outcome=ok block=coils")
         self.coils.reset_data()
 
     def _reset_DI(self):
-        self._logger.info("Reset DI")
+        self._logger.info("event=data_reset outcome=ok block=discrete_inputs")
         self.dis_inputs.reset_data()
 
     def _reset_AO(self):
-        self._logger.info("Reset AO")
+        self._logger.info("event=data_reset outcome=ok block=holding_registers")
         self.hold_regs.reset_data()
 
     def _reset_AI(self):
-        self._logger.info("Reset AI")
+        self._logger.info("event=data_reset outcome=ok block=input_registers")
         self.input_regs.reset_data()
 
 #-------------------------------------------------------------------------------

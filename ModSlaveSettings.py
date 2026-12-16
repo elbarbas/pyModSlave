@@ -43,7 +43,7 @@ class ModSlaveSettingsWindow(QtWidgets.QDialog):
 
     def _set_values(self):
         """set param values to ui"""
-        self._logger.info("Set param values to UI")
+        self._logger.debug("event=settings_values_to_ui outcome=ok component=general_settings")
         self.ui.sbMaxNoOfBusMonitorLines.setValue(self.max_no_of_bus_monitor_lines)
         self.ui.sbSimMin.setValue(self.sim_min)
         self.ui.sbSimMax.setValue(self.sim_max)
@@ -55,7 +55,7 @@ class ModSlaveSettingsWindow(QtWidgets.QDialog):
 
     def _get_values(self):
         """get param values from ui"""
-        self._logger.info("Get param values from UI")
+        self._logger.debug("event=settings_values_from_ui outcome=ok component=general_settings")
         self.max_no_of_bus_monitor_lines = self.ui.sbMaxNoOfBusMonitorLines.value()
         self.sim_min = self.ui.sbSimMin.value()
         self.sim_max = self.ui.sbSimMax.value()

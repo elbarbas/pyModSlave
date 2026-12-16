@@ -64,7 +64,7 @@ class Ui_MainWindow(object):
         self.horizontalLayout_5.addWidget(self.lblSimCycle)
         self.spInterval = QtWidgets.QSpinBox(self.frame_commands)
         self.spInterval.setMinimumSize(QtCore.QSize(0, 24))
-        self.spInterval.setMinimum(1000)
+        self.spInterval.setMinimum(100)
         self.spInterval.setMaximum(10000)
         self.spInterval.setSingleStep(500)
         self.spInterval.setProperty("value", 5000)

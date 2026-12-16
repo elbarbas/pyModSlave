@@ -38,18 +38,18 @@ def ModSvrFactory(args):
     _svr = None
 
     if args[0]=='-tcp':
-        logger.info("Build TCP Server - {0}:{1}".format(args[2],args[1]))
+        logger.info("event=server_build_requested outcome=attempted transport=TCP host=%s port=%s", args[2], args[1])
         try :
             # remove extra zeros from ip addr
             _ip = args[2]
             _ip = _ip.split('.')
             _ip = str(int(_ip[0])) + "." + str(int(_ip[1])) + "." + str(int(_ip[2])) + "." + str(int(_ip[3]))
             _svr = modbus_tcp.TcpServer(int(args[1]), _ip)
-        except Exception as err:
-            logger.error("Error while building TCP Server : {0}".format(err))
+        except Exception:
+            logger.exception("event=server_build_failed outcome=failed transport=TCP host=%s port=%s", args[2], args[1])
     elif args[0]=='-rtu':
-        logger.info("Build RTU Server - Port: {0}, Baudrate: {1}, Bytesize: {2}, Parity: {3}, Stopbits : {4}"
-                    .format(args[1],args[2],args[3],args[4],args[5]))
+        logger.info("event=server_build_requested outcome=attempted transport=RTU port=%s baudrate=%s bytesize=%s parity=%s stopbits=%s",
+                    args[1], args[2], args[3], args[4], args[5])
         try:
             _svr = modbus_rtu.RtuServer(serial.Serial(port=args[1],
                                                         baudrate=int(args[2]),
@@ -57,10 +57,11 @@ def ModSvrFactory(args):
                                                         parity=args[4],
                                                         stopbits=float(args[5]),
                                                         xonxoff=0))
-        except Exception as err:
-            logger.error("Error while building RTU Server : {0}".format(err))
+        except Exception:
+            logger.exception("event=server_build_failed outcome=failed transport=RTU port=%s baudrate=%s bytesize=%s parity=%s stopbits=%s",
+                             args[1], args[2], args[3], args[4], args[5])
     else:
-        logger.error("Wrong arguments")
+        logger.error("event=server_build_failed outcome=rejected reason=wrong_arguments")
 
     return _svr
 #-------------------------------------------------------------------------------
@@ -113,18 +114,18 @@ class ModSlave(QtCore.QObject):
             # self.slave.add_block('4', cst.HOLDING_REGISTERS, start_addr_hold_regs - self.hold_regs_data_model.get_model_offset(), self.hold_regs_data_model.get_no_of_model_items())            
             #create timer -> repeat timer
             self._sim_timer=rt.RepeatTimer(timeIntervalSim,self._blockValues,0)
-        except Exception as err:
-            self._logger.error("Slave Init Error : {0}".format(err))
+        except Exception:
+            self._logger.exception("event=slave_init_failed outcome=failed slave_id=%s", slaveAddress)
 
         #update data
         self._blockValues()
 
     def start_sim(self):
-        self._logger.info("Slave sim timer started")
+        self._logger.info("event=slave_sim_started outcome=ok slave_id=%s", getattr(getattr(self, 'slave', None), '_id', 'unknown'))
         self._sim_timer.start()
 
     def stop_sim(self):
-        self._logger.info("Slave sim timer stopped")
+        self._logger.info("event=slave_sim_stopped outcome=ok slave_id=%s", getattr(getattr(self, 'slave', None), '_id', 'unknown'))
         self._sim_timer.cancel()
 
     def _update(self, data):

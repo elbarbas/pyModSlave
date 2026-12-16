@@ -41,14 +41,19 @@ class ModSlaveSettingsTCPWindow(QtWidgets.QDialog):
 
     def _set_values(self):
         """set param values to ui"""
-        self._logger.info("Set param values to UI")
+        self._logger.debug("event=settings_values_to_ui outcome=ok component=tcp_settings")
         self.ui.leTCPPort.setText(str(self.tcp_port))
         self.ui.leIP.setText(str(self.tcp_ip))
 
     def _get_values(self):
         """get param values from ui"""
-        self._logger.info("Get param values from UI")
-        self.tcp_port = int(self.ui.leTCPPort.text())
+        self._logger.debug("event=settings_values_from_ui outcome=ok component=tcp_settings")
+        try:
+            self.tcp_port = int(self.ui.leTCPPort.text())
+        except (TypeError, ValueError) as exc:
+            self._logger.warning("event=settings_validation_failed outcome=rejected component=tcp_settings field=port value=%r reason=%s",
+                                 self.ui.leTCPPort.text(), type(exc).__name__)
+            self.tcp_port = 502
         self.tcp_ip = self.ui.leIP.text()
 
     def _OK_pressed(self):
@@ -65,7 +70,8 @@ class ModSlaveSettingsTCPWindow(QtWidgets.QDialog):
         else:
             self._set_values()
             self._get_values()
-            self._logger.error("Wrong IP address")
+            self._logger.warning("event=settings_validation_failed outcome=rejected component=tcp_settings field=ip_address value=%r",
+                                 str(self.ui.leIP.text()))
             Utils.errorMessageBox("Wrong IP address")
         port = str(self.ui.leTCPPort.text())
         if (port.isdigit() and int(port) > 0 and int(port) < 65535):#port must be an integer
@@ -74,8 +80,9 @@ class ModSlaveSettingsTCPWindow(QtWidgets.QDialog):
             self.tcp_port = 502
             self._set_values()
             self._get_values()
-            self._logger.error("Port must be an integer between 1 and 65535")
-            Utils.errorMessageBox("Port must be an integer between 1 an 65535")
+            self._logger.warning("event=settings_validation_failed outcome=rejected component=tcp_settings field=port value=%r",
+                                 port)
+            Utils.errorMessageBox("Port must be an integer between 1 and 65535")
 
     def _cancel_pressed(self):
         """new values are rejected"""

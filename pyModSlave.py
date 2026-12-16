@@ -92,17 +92,17 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self.ui.mainToolBar.addAction(self.ui.actionModbus_Manual)
         self.ui.mainToolBar.addAction(self.ui.actionAbout)
         self.ui.mainToolBar.addAction(self.ui.actionExit)
-        #setup logging level submenu (Options > Logging Level)
-        self._logging_level_menu = QtWidgets.QMenu("Logging Level", self.ui.menuOptions)
+        #setup logging level submenu (Options > Log level)
+        self._logging_level_menu = QtWidgets.QMenu("Log level", self.ui.menuOptions)
         self._logging_level_group = QtWidgets.QActionGroup(self)
         self._logging_level_group.setExclusive(True)
         self._logging_level_actions = {}
-        for name, level in (("Critical", logging.CRITICAL),
+        for name, level in (("Disable", logging.NOTSET),
+                            ("Critical", logging.CRITICAL),
                             ("Error", logging.ERROR),
                             ("Warning", logging.WARNING),
                             ("Info", logging.INFO),
-                            ("Debug", logging.DEBUG),
-                            ("Disable", logging.NOTSET)):
+                            ("Debug", logging.DEBUG)):
             action = QtWidgets.QAction(name, self)
             action.setCheckable(True)
             action.setChecked(level == self._logging_level)
@@ -187,7 +187,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self._logging_level = level
         self._logger.setLevel(level)
         self._sync_logging_level_menu()
-        self._logger.info("Logging level set to %s", logging.getLevelName(level))
+        self._logger.info("event=logging_level_changed outcome=ok level=%s", logging.getLevelName(level))
 
     def _sync_logging_level_menu(self):
         """check the action matching the current level (e.g. after loading .ini)"""
@@ -234,16 +234,17 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         try:
             alive = self.svr._thread.is_alive()
         except Exception:
+            self._logger.exception("event=server_health_check_failed outcome=unexpected")
             alive = False
         if (not alive):
-            self._logger.error("Server thread is not running")
+            self._logger.error("event=server_thread_lost outcome=failed reason=thread_not_running")
             self._server_running = False
             self._heartbeat_timer.stop()
             try:
                 if self.slv is not None:
                     self.slv.stop_sim()
             except Exception:
-                pass
+                self._logger.exception("event=server_stop_failed outcome=unexpected component=slave_sim stage=cleanup")
             self.slv = None
             self.svr = None
             self.ui.actionConnect.setChecked(False)
@@ -329,12 +330,13 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         svr_hooks = []
         if (self.ui.actionConnect.isChecked()):#start
             if (self.ui.cmbModbusMode.currentText() == "TCP"): # TCP server params
-                self._logger.info("Starting TCP server")
+                self._logger.info("event=server_start_requested outcome=attempted transport=TCP host=%s port=%s",
+                                  self._settingsTCP_dlg.tcp_ip, self._settingsTCP_dlg.tcp_port)
                 self._svr_args.append("-tcp")
                 self._svr_args.append(self._settingsTCP_dlg.tcp_port)
                 self._svr_args.append(self._settingsTCP_dlg.tcp_ip)
             elif (self.ui.cmbModbusMode.currentText() == "RTU"): # RTU server params
-                self._logger.info("Starting RTU server")
+                self._logger.info("event=server_start_requested outcome=attempted transport=RTU")
                 self._svr_args.append("-rtu")
                 if os.name == 'nt': #windows
                     self._svr_args.append("COM" + str(self._settingsRTU_dlg.rtu_port))
@@ -368,7 +370,8 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
                                                stopbits=float(self._settingsRTU_dlg.stop_bits), xonxoff=0)
                         _serial.close()
                 except Exception as err:
-                    self._logger.error("Fail to start server: {0}".format(err))
+                    self._logger.exception("event=server_start_failed outcome=failed stage=preflight transport=%s",
+                                           self.ui.cmbModbusMode.currentText())
                     Utils.errorMessageBox("Fail to start server: {0}".format(err))
                     self.ui.actionConnect.setChecked(False)
                     self._update_ui()
@@ -376,7 +379,8 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
                     return
                 self.svr = modFactory.ModSvrFactory(self._svr_args)
                 if (self.svr == None):#fail to build server
-                    self._logger.error("Fail to start server")
+                    self._logger.error("event=server_start_failed outcome=failed stage=build transport=%s",
+                                       self.ui.cmbModbusMode.currentText())
                     Utils.errorMessageBox("Fail to start server")
                     self.ui.actionConnect.setChecked(False)
                 else:
@@ -403,30 +407,31 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
                         self._server_running = True
                         self._heartbeat_timer.start()
                     except Exception as err:
-                        self._logger.error("Fail to start server: {0}".format(err))
+                        self._logger.exception("event=server_start_failed outcome=failed stage=start transport=%s",
+                                               self.ui.cmbModbusMode.currentText())
                         Utils.errorMessageBox("Fail to start server: {0}".format(err))
                         try:
                             if self.svr is not None:
                                 self.svr.stop()
                         except Exception:
-                            pass
+                            self._logger.exception("event=server_stop_failed outcome=unexpected component=server stage=cleanup")
                         self.svr = None
                         self.slv = None
                         self._server_running = False
                         self.ui.actionConnect.setChecked(False)
         else:#stop
-            self._logger.info("Stop server")
+            self._logger.info("event=server_stop_requested outcome=attempted")
             self._heartbeat_timer.stop()
             try:
                 if self.slv is not None:
                     self.slv.stop_sim()
             except Exception:
-                pass
+                self._logger.exception("event=server_stop_failed outcome=unexpected component=slave_sim")
             try:
                 if self.svr is not None:
                     self.svr.stop()
             except Exception:
-                pass
+                self._logger.exception("event=server_stop_failed outcome=unexpected component=server")
             self.slv = None
             self.svr = None
             self._server_running = False
@@ -435,7 +440,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self._update_status_bar()
 
     def _load_params(self, fname):
-        self._logger.info("Load params")
+        self._logger.info("event=params_load_requested outcome=attempted path=%s", fname)
         config_tcp_defaut = {'TCP_Port':'502', 'TCP_IP':'127.000.000.001'}
         if os.name == 'nt':  # windows
             config_rtu_defaut = {'RTU_Dev':'COM', 'RTU_Port':'0', 'Baud':'9600', 'DataBits':'8', 'StopBits':'1', 'Parity':'None'}
@@ -451,7 +456,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         config_default.update(config_var_defaut)
         config = configparser.ConfigParser(config_default)
         if not(config.read(fname)):#if file does not exist exit
-            self._logger.error("Parameters file does not exist")
+            self._logger.warning("event=params_load_failed outcome=degraded reason=file_not_found path=%s", fname)
             return
         #TCP Settings
         self._settingsTCP_dlg.tcp_port = config.getint('TCP', 'TCP_Port')
@@ -494,9 +499,10 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self.ui.spInterval.setValue(self._time_interval)
         self.ui.cmbModbusMode.setCurrentIndex(self._modbus_mode)
         self.ui.sbSlaveID.setValue(self._modbus_slave_ID)
+        self._logger.info("event=params_loaded outcome=ok path=%s", fname)
 
     def _save_params(self, fname):
-        self._logger.info("Save params")
+        self._logger.info("event=params_save_requested outcome=attempted path=%s", fname)
         #update params from ui
         self._coils = self.ui.sbNoOfCoils.value()
         self._coils_start_addr = self.ui.sbCoilsStartAddr.value()
@@ -539,22 +545,34 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         config.set('Var','ModbusSlaveID', str(self._modbus_slave_ID))
         config.set('Var','LoggingLevel', str(self._logging_level))
         #Save Settings
-        config_file = open(fname, 'w')
-        config.write(config_file)
+        try:
+            with open(fname, 'w') as config_file:
+                config.write(config_file)
+        except OSError:
+            self._logger.exception("event=params_save_failed outcome=failed path=%s", fname)
+            return
+        except Exception:
+            self._logger.exception("event=params_save_failed outcome=unexpected path=%s", fname)
+            return
+        self._logger.info("event=params_saved outcome=ok path=%s", fname)
 
     def _load_session(self):
         cwd = os.getcwd()
         file_path = QtWidgets.QFileDialog.getOpenFileName(self, "Load Session file", cwd, "Session Files (*.ses);;All Files (*.*)")
-        if (file_path[0] != ''):
-            self._logger.info("Load session : " + file_path[0])
-            self._load_params(os.path.abspath(file_path[0]))
+        if (file_path[0] == ''):
+            self._logger.debug("event=session_load_cancelled outcome=cancelled")
+            return
+        self._logger.info("event=session_load_requested outcome=attempted path=%s", file_path[0])
+        self._load_params(os.path.abspath(file_path[0]))
 
     def _save_session(self):
         cwd = os.getcwd()
         file_path = QtWidgets.QFileDialog.getSaveFileName(self, "Save Session file", cwd, "Session Files (*.ses)")
-        if (file_path[0] != ''):
-            self._logger.info("Save session : " + file_path[0])
-            self._save_params(os.path.abspath(file_path[0]))
+        if (file_path[0] == ''):
+            self._logger.debug("event=session_save_cancelled outcome=cancelled")
+            return
+        self._logger.info("event=session_save_requested outcome=attempted path=%s", file_path[0])
+        self._save_params(os.path.abspath(file_path[0]))
 
     def _reset_counters(self):
         self._bus_monitor_dlg.reset_counters()
@@ -571,7 +589,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         """open application log"""
         if (not os.path.exists('pyModSlave.log')):
             msg = "File 'pyModSlave.log' does not exist"
-            self._logger.error(msg)
+            self._logger.error("event=log_file_open_failed outcome=failed reason=file_not_found path=pyModSlave.log")
             Utils.errorMessageBox(msg)
             return
         try:
@@ -583,21 +601,29 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
                 subprocess.Popen(['xdg-open', 'pyModSlave.log'])
         except OSError as oe:
             msg = "Error opening log file: %s" % oe
-            self._logger.error(msg)
+            self._logger.exception("event=log_file_open_failed outcome=failed path=pyModSlave.log")
+            Utils.errorMessageBox(msg)
+        except Exception as oe:
+            msg = "Error opening log file: %s" % oe
+            self._logger.exception("event=log_file_open_failed outcome=unexpected path=pyModSlave.log")
             Utils.errorMessageBox(msg)
 
     def _open_modbus_manual(self):
         """open modbus manual"""
         if (not os.path.exists('ManModbus/index.html')):
             msg = "Modbus Manual is missing"
-            self._logger.error(msg)
+            self._logger.error("event=manual_open_failed outcome=failed reason=file_not_found path=ManModbus/index.html")
             Utils.errorMessageBox(msg)
             return
         try:
             webbrowser.open_new_tab('ManModbus/index.html')
         except OSError as oe:
             msg = "Cannot open Modbus Manual: %s" % oe
-            self._logger.error(msg)
+            self._logger.exception("event=manual_open_failed outcome=failed path=ManModbus/index.html")
+            Utils.errorMessageBox(msg)
+        except Exception as oe:
+            msg = "Cannot open Modbus Manual: %s" % oe
+            self._logger.exception("event=manual_open_failed outcome=unexpected path=ManModbus/index.html")
             Utils.errorMessageBox(msg)
 
     def showEvent(self,QShowEvent):

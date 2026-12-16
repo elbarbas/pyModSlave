@@ -55,7 +55,7 @@ class ModSlaveSettingsRTUWindow(QtWidgets.QDialog):
 
     def _set_values(self):
         """set param values to ui"""
-        self._logger.info("Set param values to UI")
+        self._logger.debug("event=settings_values_to_ui outcome=ok component=rtu_settings")
         self.ui.cmbDev.setEditText(self.rtu_dev)
         self.ui.cmbPort.setValue(self.rtu_port)
         self.ui.cmbBaud.setCurrentIndex(self.ui.cmbBaud.findText(str(self.baud_rate)))
@@ -65,7 +65,7 @@ class ModSlaveSettingsRTUWindow(QtWidgets.QDialog):
 
     def _get_values(self):
         """get param values from ui"""
-        self._logger.info("Get param values from UI")
+        self._logger.debug("event=settings_values_from_ui outcome=ok component=rtu_settings")
         self.rtu_dev = self.ui.cmbDev.currentText()
         self.rtu_port = self.ui.cmbPort.value()
         self.baud_rate = self.ui.cmbBaud.currentText()
