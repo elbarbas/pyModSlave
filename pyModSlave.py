@@ -26,6 +26,12 @@ from PyQt5 import QtGui,QtWidgets,QtCore
 import logging # add logging capability
 import configparser # config file parser
 
+def get_base_path():
+    """Get base path for resources, works both in development and when bundled with PyInstaller."""
+    if getattr(sys, 'frozen', False):
+        return sys._MEIPASS
+    return os.path.dirname(os.path.abspath(__file__))
+
 from Ui_mainwindow import Ui_MainWindow
 from ModSlaveAbout import ModSlaveAboutWindow
 from ModSlaveSettingsRTU import ModSlaveSettingsRTUWindow
@@ -587,43 +593,47 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
 
     def _open_log_file(self):
         """open application log"""
-        if (not os.path.exists('pyModSlave.log')):
+        # Log file is created at runtime in working directory, not in bundle
+        log_path = os.path.join(os.getcwd(), 'pyModSlave.log')
+        if (not os.path.exists(log_path)):
             msg = "File 'pyModSlave.log' does not exist"
-            self._logger.error("event=log_file_open_failed outcome=failed reason=file_not_found path=pyModSlave.log")
+            self._logger.error("event=log_file_open_failed outcome=failed reason=file_not_found path=%s", log_path)
             Utils.errorMessageBox(msg)
             return
         try:
             if sys.platform.startswith('win'):
-                os.startfile('pyModSlave.log')
+                os.startfile(log_path)
             elif sys.platform == 'darwin':
-                subprocess.Popen(['open', 'pyModSlave.log'])
+                subprocess.Popen(['open', log_path])
             else:
-                subprocess.Popen(['xdg-open', 'pyModSlave.log'])
+                subprocess.Popen(['xdg-open', log_path])
         except OSError as oe:
             msg = "Error opening log file: %s" % oe
-            self._logger.exception("event=log_file_open_failed outcome=failed path=pyModSlave.log")
+            self._logger.exception("event=log_file_open_failed outcome=failed path=%s", log_path)
             Utils.errorMessageBox(msg)
         except Exception as oe:
             msg = "Error opening log file: %s" % oe
-            self._logger.exception("event=log_file_open_failed outcome=unexpected path=pyModSlave.log")
+            self._logger.exception("event=log_file_open_failed outcome=unexpected path=%s", log_path)
             Utils.errorMessageBox(msg)
 
     def _open_modbus_manual(self):
         """open modbus manual"""
-        if (not os.path.exists('ManModbus/index.html')):
+        base_path = get_base_path()
+        manual_path = os.path.join(base_path, 'ManModbus', 'index.html')
+        if (not os.path.exists(manual_path)):
             msg = "Modbus Manual is missing"
-            self._logger.error("event=manual_open_failed outcome=failed reason=file_not_found path=ManModbus/index.html")
+            self._logger.error("event=manual_open_failed outcome=failed reason=file_not_found path=%s", manual_path)
             Utils.errorMessageBox(msg)
             return
         try:
-            webbrowser.open_new_tab('ManModbus/index.html')
+            webbrowser.open_new_tab(manual_path)
         except OSError as oe:
             msg = "Cannot open Modbus Manual: %s" % oe
-            self._logger.exception("event=manual_open_failed outcome=failed path=ManModbus/index.html")
+            self._logger.exception("event=manual_open_failed outcome=failed path=%s", manual_path)
             Utils.errorMessageBox(msg)
         except Exception as oe:
             msg = "Cannot open Modbus Manual: %s" % oe
-            self._logger.exception("event=manual_open_failed outcome=unexpected path=ManModbus/index.html")
+            self._logger.exception("event=manual_open_failed outcome=unexpected path=%s", manual_path)
             Utils.errorMessageBox(msg)
 
     def showEvent(self,QShowEvent):

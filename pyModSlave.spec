@@ -1,14 +1,18 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
+import os
 
 block_cipher = None
 
+# Get the directory containing this spec file
+spec_dir = os.path.dirname(os.path.abspath(sys.argv[0])) if '__file__' not in globals() else os.path.dirname(os.path.abspath(__file__))
 
 a = Analysis(['pyModSlave.py'],
-             pathex=['C:\\Projects\\python\\pyModSlave'],
+             pathex=[spec_dir],
              binaries=[],
-             datas=[('ManModBus\\*', 'ManModBus'),
-			        ('ManModBus\\READ_ME\\*', 'ManModBus\\READ_ME'),
-					('ManModBus\\style\\*', 'ManModBus\\style')],
+             datas=[('ManModbus/*', 'ManModbus'),
+                    ('ManModbus/READ_ME/*', 'ManModbus/READ_ME'),
+                    ('ManModbus/style/*', 'ManModbus/style')],
              hiddenimports=[],
              hookspath=[],
              runtime_hooks=[],
@@ -17,23 +21,48 @@ a = Analysis(['pyModSlave.py'],
              win_private_assemblies=False,
              cipher=block_cipher,
              noarchive=False)
-pyz = PYZ(a.pure, a.zipped_data,
-             cipher=block_cipher)
-exe = EXE(pyz,
-          a.scripts,
-          [],
-          exclude_binaries=True,
-          name='pyModSlave',
-          debug=False,
-          bootloader_ignore_signals=False,
-          strip=False,
-          upx=True,
-          console=False)
-coll = COLLECT(exe,
-               a.binaries,
-               a.zipfiles,
-               a.datas,
-               strip=False,
-               upx=True,
-               upx_exclude=[],
-               name='pyModSlave')
+
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+# Platform-specific EXE options
+if sys.platform == 'win32':
+    # Windows: single executable with icon
+    exe = EXE(pyz,
+              a.scripts,
+              a.binaries,
+              a.zipfiles,
+              a.datas,
+              [],
+              name='pyModSlave',
+              debug=False,
+              bootloader_ignore_signals=False,
+              strip=False,
+              upx=True,
+              console=False,
+              icon='assets/icon.ico' if os.path.exists('assets/icon.ico') else None)
+else:
+    # Linux/macOS: folder with dependencies (COLLECT)
+    exe = EXE(pyz,
+              a.scripts,
+              [],
+              exclude_binaries=True,
+              name='pyModSlave',
+              debug=False,
+              bootloader_ignore_signals=False,
+              strip=False,
+              upx=True,
+              console=False)
+
+if sys.platform == 'win32':
+    # Windows: already a single exe, no COLLECT needed
+    pass
+else:
+    # Linux/macOS: create distribution folder
+    coll = COLLECT(exe,
+                   a.binaries,
+                   a.zipfiles,
+                   a.datas,
+                   strip=False,
+                   upx=True,
+                   upx_exclude=[],
+                   name='pyModSlave')
