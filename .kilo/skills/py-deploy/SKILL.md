@@ -1,5 +1,5 @@
 ---
-name: pyinstaller
+name: py-deploy
 description: Build the PyQt5 application with PyInstaller for Linux or Windows. Detects an existing .spec file and uses it; if none exists, generates one from the bundled template.
 ---
 
