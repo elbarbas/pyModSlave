@@ -1,25 +1,14 @@
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with this program. If not, see <http://www.gnu.org/licenses/>. 
+pyModSlave is a free, Python-based Modbus slave application for simulation purposes. It supports Modbus RTU and TCP, includes a built-in bus monitor for examining all traffic on the bus, and can be run as a Python module or as a standalone GUI (Windows only — unzip and run, no installation required).
+Pre-compiled binaries will be available for Windows, Linux x86_64 and Linux aarch64.
+pyModSlave is based on modbus-tk, pySerial, and PyQt5.
 
-1.Description 
-pyModSlave is a free python-based implementation of a ModBus slave application for simulation purposes.
-2.Software
-pyModSlave is based on modbus-tk <http://code.google.com/p/modbus-tk/>, pySerial <http://pyserial.sourceforge.net/> and PyQt4 or PyQt5 for version 0.4.3 and higher <http://www.riverbankcomputing.co.uk>.
-3.Compatibility
-Tested with python 2.7 (most probably is compatible with previous versions of python) and python 3.7 for version 0.4.3 and higher.
-4.Installation 
-- Download and install the latest python 2.x version or python 3.x for version 0.4.3 and higher. 
-- Download and install modbus-tk, pySerial and PyQt4 or PyQt5 for version 0.4.3 and higher.
-- Download pyModSlave and run using the command : 'python pyModSlave.py' from the installation folder. 
-5.Usage
-Starts a TCP/RTU ModBus Slave.Builds 4 data blocks (coils,discrete inputs,input registers,holding registers) and sets random values. You can also set values for individual registers.
-6.To configure the logging level set the 'LoggingLevel' in pyModSlave.ini file
-- CRITICAL : 50
-- ERROR : 40
-- WARNING : 30 [default]
-- INFO : 20
-- DEBUG : 10
-- NOTSET : 0
+The repository has moved to GitHub: https://github.com/elbarbas/pyModSlave(external. 
+SourceForge will continue to host updated binary releases, but the latest source code is maintained on GitHub.
 
-For Windows a pre-compiled binary is availiable. It does not require installation, just unzip and run.
-You can easily build the standalone 'exe' version using the command : 'pyInstaller pyModSlave.spec' from the installation folder (you will need to install 'pyInstaller' package). 
+Related project: QModMaster https://github.com/elbarbas/QModMaster — a Modbus master application
 
+Video demos:
+- Modbus RTU: https://youtu.be/1get1ELKz_A
+- Modbus TCP: https://youtu.be/nX_kTQwK2f4
+- Session: https://youtu.be/y_9Di7E3y8w(external
+- Log: https://youtu.be/Xcb6sj1uzyY
