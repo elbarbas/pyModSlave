@@ -39,7 +39,7 @@ if sys.platform == 'win32':
               strip=False,
               upx=True,
               console=False,
-              icon='assets/icon.ico' if os.path.exists('assets/icon.ico') else None)
+              icon='ui/icons/Bus.ico' if os.path.exists('ui/icons/Bus.ico') else None)
 else:
     # Linux/macOS: folder with dependencies (COLLECT)
     exe = EXE(pyz,
