@@ -1,4 +1,4 @@
-pyModSlave is a free, Python-based Modbus slave application for simulation purposes. It supports Modbus RTU and TCP, includes a built-in bus monitor for examining all traffic on the bus, and can be run as a Python module or as a standalone GUI (Windows only — unzip and run, no installation required).
+pyModSlave is a free, Python-based Modbus slave application for simulation purposes. It supports Modbus RTU and TCP, includes a built-in bus monitor for examining all traffic on the bus.
 Pre-compiled binaries will be available for Windows, Linux x86_64 and Linux aarch64.
 pyModSlave is based on modbus-tk, pySerial, and PyQt5.
 
