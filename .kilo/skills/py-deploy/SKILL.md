@@ -34,10 +34,10 @@ Record `PLATFORM` and `ARCH` for later steps.
 
 ### 2. Activate Virtual Environment
 
-Search the parent directory for a `modslave-env` virtual environment and activate it:
+Activate the Python virtual environment in `./.venv`:
 
-- Linux/macOS: `source ../modslave-env/bin/activate`
-- Windows: `../modslave-env/Scripts/activate`
+- Linux/macOS: `source ./.venv/bin/activate`
+- Windows: `./.venv/Scripts/activate`
 
 For Linux aarch64 builds, the virtual environment must itself be an aarch64 environment (created on an aarch64 host or inside an aarch64 container).
 
