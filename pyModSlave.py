@@ -163,7 +163,6 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
 
     def _settings_RTU_show(self):
         """open RTU settings dialog"""
-        self._settingsRTU_dlg.ui.cmbPort.setEnabled(self.svr == None)
         self._settingsRTU_dlg.ui.cmbDev.setEnabled(self.svr == None)
         self._settingsRTU_dlg.ui.cmbBaud.setEnabled(self.svr == None)
         self._settingsRTU_dlg.ui.cmbDataBits.setEnabled(self.svr == None)
@@ -220,7 +219,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
             msg = "TCP : {0}:{1}".format(self._settingsTCP_dlg.tcp_ip,
                                         self._settingsTCP_dlg.tcp_port)
         elif (self.ui.cmbModbusMode.currentText() == "RTU"):#RTU server
-            msg = "RTU : {0}, {1}, {2}, {3}, {4}".format(self._settingsRTU_dlg.rtu_port,
+            msg = "RTU : {0}, {1}, {2}, {3}, {4}".format(self._settingsRTU_dlg.rtu_device,
                                                     self._settingsRTU_dlg.baud_rate,
                                                     self._settingsRTU_dlg.byte_size,
                                                     self._settingsRTU_dlg.stop_bits,
@@ -344,10 +343,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
             elif (self.ui.cmbModbusMode.currentText() == "RTU"): # RTU server params
                 self._logger.info("event=server_start_requested outcome=attempted transport=RTU")
                 self._svr_args.append("-rtu")
-                if os.name == 'nt': #windows
-                    self._svr_args.append("COM" + str(self._settingsRTU_dlg.rtu_port))
-                else: #linux?
-                    self._svr_args.append(self._settingsRTU_dlg.rtu_dev + str(self._settingsRTU_dlg.rtu_port))
+                self._svr_args.append(self._settingsRTU_dlg.rtu_device)
                 self._svr_args.append(self._settingsRTU_dlg.baud_rate)
                 self._svr_args.append(self._settingsRTU_dlg.byte_size)
                 self._svr_args.append(self._settingsRTU_dlg.parity[0])
@@ -366,10 +362,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
                         _s.close()
                     elif (self.ui.cmbModbusMode.currentText() == "RTU"):
                         import serial
-                        if os.name == 'nt':
-                            _port_name = "COM" + str(self._settingsRTU_dlg.rtu_port)
-                        else:
-                            _port_name = self._settingsRTU_dlg.rtu_dev + str(self._settingsRTU_dlg.rtu_port)
+                        _port_name = self._settingsRTU_dlg.rtu_device
                         _serial = serial.Serial(port=_port_name, baudrate=int(self._settingsRTU_dlg.baud_rate),
                                                bytesize=int(self._settingsRTU_dlg.byte_size),
                                                parity=self._settingsRTU_dlg.parity[0],
@@ -448,10 +441,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
     def _load_params(self, fname):
         self._logger.info("event=params_load_requested outcome=attempted path=%s", fname)
         config_tcp_defaut = {'TCP_Port':'502', 'TCP_IP':'127.000.000.001'}
-        if os.name == 'nt':  # windows
-            config_rtu_defaut = {'RTU_Dev':'COM', 'RTU_Port':'0', 'Baud':'9600', 'DataBits':'8', 'StopBits':'1', 'Parity':'None'}
-        else:  # linux?
-            config_rtu_defaut = {'RTU_Dev': '/dev/ttyS', 'RTU_Port': '0', 'Baud': '9600', 'DataBits': '8', 'StopBits': '1', 'Parity': 'None'}
+        config_rtu_defaut = {'RTU_Device': '', 'Baud': '9600', 'DataBits': '8', 'StopBits': '1', 'Parity': 'None'}
         config_var_defaut = {'Coils':'10', 'CoilsStartAddr':'0', 'DisInputs':'10', 'DisInputsStartAddr':'0',
                              'InputRegs':'10', 'InputRegsStartAddr':'0','HoldRegs':'10', 'HoldRegsStartAddr':'0',
                              'TimeInterval':'1000', 'MaxNoOfBusMonitorLines':'50', 'ModbusMode':'1', 'ModbusSlaveID':'1',
@@ -468,8 +458,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         self._settingsTCP_dlg.tcp_port = config.getint('TCP', 'TCP_Port')
         self._settingsTCP_dlg.tcp_ip = config.get('TCP', 'TCP_IP')
         #RTU Settings
-        self._settingsRTU_dlg.rtu_dev = config.get('RTU', 'RTU_Dev')
-        self._settingsRTU_dlg.rtu_port = config.getint('RTU', 'RTU_Port')
+        self._settingsRTU_dlg.rtu_device = config.get('RTU', 'RTU_Device', fallback='')
         self._settingsRTU_dlg.baud_rate = config.getint('RTU', 'Baud')
         self._settingsRTU_dlg.byte_size = config.getint('RTU', 'DataBits')
         self._settingsRTU_dlg.stop_bits = config.get('RTU', 'StopBits')
@@ -527,8 +516,7 @@ class ModSlaveMainWindow(QtWidgets.QMainWindow):
         config.set('TCP','TCP_IP',self._settingsTCP_dlg.tcp_ip)
         #RTU Settings
         config.add_section('RTU')
-        config.set('RTU','RTU_Dev', self._settingsRTU_dlg.rtu_dev)
-        config.set('RTU','RTU_Port',str(self._settingsRTU_dlg.rtu_port))
+        config.set('RTU','RTU_Device', self._settingsRTU_dlg.rtu_device)
         config.set('RTU','Baud',str(self._settingsRTU_dlg.baud_rate))
         config.set('RTU','DataBits',str(self._settingsRTU_dlg.byte_size))
         config.set('RTU','StopBits',str(self._settingsRTU_dlg.stop_bits))
