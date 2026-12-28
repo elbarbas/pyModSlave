@@ -79,7 +79,8 @@ a = Analysis(
     binaries=[],
     datas=[
         ("ManModbus/*", "ManModbus"),
-        ("ManModbus/READ_ME/*", "ManModbus/READ_ME"),
+        ("ManModbus/images/*", "ManModbus/images"),
+        ("ManModbus/js/*", "ManModbus/js"),
         ("ManModbus/style/*", "ManModbus/style"),
         ("ui/icons/*", "ui/icons"),
     ],
