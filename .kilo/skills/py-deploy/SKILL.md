@@ -195,9 +195,9 @@ Pick the archive name from the platform detected in step 1:
 
 | Platform | Zip filename |
 |----------|--------------|
-| Linux x86_64 | `pyModSlave-<version>-x86_64.zip` |
-| Linux aarch64 | `pyModSlave-<version>-aarch64.zip` |
-| Windows x86_64 | `pyModSlave-<version>-win64.zip` |
+| Linux x86_64 | `pyModSlave-v${VERSION}-x86_64.zip` |
+| Linux aarch64 | `pyModSlave-v${VERSION}-aarch64.zip` |
+| Windows x86_64 | `pyModSlave-v${VERSION}-win64.zip` |
 
 Package the whole `dist/pyModSlave/` folder (not just the executable), preserving the top-level directory so the archive extracts cleanly.
 
@@ -205,14 +205,14 @@ Package the whole `dist/pyModSlave/` folder (not just the executable), preservin
 
 ```bash
 TAG="x86_64"          # or "aarch64" on an aarch64 host
-cd dist && zip -r "pyModSlave-${VERSION}-${TAG}.zip" pyModSlave/
+cd dist && zip -r "pyModSlave-v${VERSION}-${TAG}.zip" pyModSlave/
 ```
 
 **Windows** (PowerShell):
 
 ```powershell
 $version = (Select-String -Path ModSlaveAbout.py -Pattern '^_VERSION\s*=\s*"([^"]+)"').Matches.Groups[1].Value
-Compress-Archive -Path "dist\pyModSlave" -DestinationPath "pyModSlave-$version-win64.zip"
+Compress-Archive -Path "dist\pyModSlave" -DestinationPath "pyModSlave-v${VERSION}-win64.zip"
 ```
 
-The resulting `pyModSlave-<version>-<arch>.zip` is the distributable to ship.
+The resulting `pyModSlave-v${VERSION}-${TAG}.zip` is the distributable to ship.
